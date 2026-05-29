@@ -11,7 +11,7 @@ Pomodoro timer TUI with large ASCII digit display and session tracking.
 - Adjust remaining time on the fly with `+` / `-` (1 minute increments)
 - Optional auto-start between phases (`--auto-start`)
 - Optional shell command on phase completion (`--notify-cmd`)
-- Persistent session stats saved to `~/.config/pomo-clock/`
+- Persistent session stats saved to `~/.pomo-clock/stats.json`
 
 ## Install
 
