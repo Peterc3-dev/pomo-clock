@@ -31,7 +31,11 @@ pub fn draw(f: &mut Frame, app: &App) {
         .borders(Borders::ALL)
         .border_style(Style::default().fg(DARK_GREEN))
         .title(" pomo-clock ")
-        .title_style(Style::default().fg(PHOSPHOR_GREEN).add_modifier(Modifier::BOLD));
+        .title_style(
+            Style::default()
+                .fg(PHOSPHOR_GREEN)
+                .add_modifier(Modifier::BOLD),
+        );
     f.render_widget(outer_block, size);
 
     let inner = inner_rect(size, 1);
@@ -56,15 +60,15 @@ fn draw_timer_view(f: &mut Frame, app: &App, area: Rect) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(2),  // Phase label
-            Constraint::Length(1),  // Spacer
-            Constraint::Length(5),  // ASCII digits
-            Constraint::Length(1),  // Spacer
-            Constraint::Length(3),  // Progress bar
-            Constraint::Length(1),  // Spacer
-            Constraint::Length(3),  // Session info
+            Constraint::Length(2), // Phase label
+            Constraint::Length(1), // Spacer
+            Constraint::Length(5), // ASCII digits
+            Constraint::Length(1), // Spacer
+            Constraint::Length(3), // Progress bar
+            Constraint::Length(1), // Spacer
+            Constraint::Length(3), // Session info
             Constraint::Min(0),    // Spacer
-            Constraint::Length(3),  // Controls help
+            Constraint::Length(3), // Controls help
         ])
         .split(area);
 
@@ -73,12 +77,10 @@ fn draw_timer_view(f: &mut Frame, app: &App, area: Rect) {
     // Phase label
     let status = if app.running { "" } else { " [PAUSED]" };
     let phase_text = format!("{}{}", app.phase.label(), status);
-    let phase_label = Paragraph::new(Line::from(vec![
-        Span::styled(
-            phase_text,
-            Style::default().fg(color).add_modifier(Modifier::BOLD),
-        ),
-    ]))
+    let phase_label = Paragraph::new(Line::from(vec![Span::styled(
+        phase_text,
+        Style::default().fg(color).add_modifier(Modifier::BOLD),
+    )]))
     .alignment(Alignment::Center);
     f.render_widget(phase_label, chunks[0]);
 
@@ -125,37 +127,72 @@ fn draw_timer_view(f: &mut Frame, app: &App, area: Rect) {
             Span::styled("Today: ", Style::default().fg(DIM_GREEN)),
             Span::styled(tomato_display, Style::default().fg(color)),
             Span::styled(
-                format!("  |  Work: {}  |  Streak: {} day{}", work_str, streak, if streak == 1 { "" } else { "s" }),
+                format!(
+                    "  |  Work: {}  |  Streak: {} day{}",
+                    work_str,
+                    streak,
+                    if streak == 1 { "" } else { "s" }
+                ),
                 Style::default().fg(DIM_GREEN),
             ),
         ]),
-        Line::from(vec![
-            Span::styled(
-                format!("Session {}/{}", app.completed_work_sessions % app.sessions_before_long + 1, app.sessions_before_long),
-                Style::default().fg(DIM_GREEN),
+        Line::from(vec![Span::styled(
+            format!(
+                "Session {}/{}",
+                app.completed_work_sessions % app.sessions_before_long + 1,
+                app.sessions_before_long
             ),
-        ]),
+            Style::default().fg(DIM_GREEN),
+        )]),
     ];
     let session_para = Paragraph::new(session_info).alignment(Alignment::Center);
     f.render_widget(session_para, chunks[6]);
 
     // Controls
-    let controls = Paragraph::new(vec![
-        Line::from(vec![
-            Span::styled("[Space]", Style::default().fg(PHOSPHOR_GREEN).add_modifier(Modifier::BOLD)),
-            Span::styled(" Start/Pause  ", Style::default().fg(DIM_GREEN)),
-            Span::styled("[r]", Style::default().fg(PHOSPHOR_GREEN).add_modifier(Modifier::BOLD)),
-            Span::styled(" Reset  ", Style::default().fg(DIM_GREEN)),
-            Span::styled("[s]", Style::default().fg(PHOSPHOR_GREEN).add_modifier(Modifier::BOLD)),
-            Span::styled(" Skip  ", Style::default().fg(DIM_GREEN)),
-            Span::styled("[+/-]", Style::default().fg(PHOSPHOR_GREEN).add_modifier(Modifier::BOLD)),
-            Span::styled(" Adjust  ", Style::default().fg(DIM_GREEN)),
-            Span::styled("[Tab]", Style::default().fg(PHOSPHOR_GREEN).add_modifier(Modifier::BOLD)),
-            Span::styled(" Stats  ", Style::default().fg(DIM_GREEN)),
-            Span::styled("[q]", Style::default().fg(PHOSPHOR_GREEN).add_modifier(Modifier::BOLD)),
-            Span::styled(" Quit", Style::default().fg(DIM_GREEN)),
-        ]),
-    ])
+    let controls = Paragraph::new(vec![Line::from(vec![
+        Span::styled(
+            "[Space]",
+            Style::default()
+                .fg(PHOSPHOR_GREEN)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(" Start/Pause  ", Style::default().fg(DIM_GREEN)),
+        Span::styled(
+            "[r]",
+            Style::default()
+                .fg(PHOSPHOR_GREEN)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(" Reset  ", Style::default().fg(DIM_GREEN)),
+        Span::styled(
+            "[s]",
+            Style::default()
+                .fg(PHOSPHOR_GREEN)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(" Skip  ", Style::default().fg(DIM_GREEN)),
+        Span::styled(
+            "[+/-]",
+            Style::default()
+                .fg(PHOSPHOR_GREEN)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(" Adjust  ", Style::default().fg(DIM_GREEN)),
+        Span::styled(
+            "[Tab]",
+            Style::default()
+                .fg(PHOSPHOR_GREEN)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(" Stats  ", Style::default().fg(DIM_GREEN)),
+        Span::styled(
+            "[q]",
+            Style::default()
+                .fg(PHOSPHOR_GREEN)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(" Quit", Style::default().fg(DIM_GREEN)),
+    ])])
     .alignment(Alignment::Center);
     f.render_widget(controls, chunks[8]);
 }
@@ -164,11 +201,11 @@ fn draw_stats_view(f: &mut Frame, app: &App, area: Rect) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(2),  // Title
-            Constraint::Length(1),  // Spacer
+            Constraint::Length(2), // Title
+            Constraint::Length(1), // Spacer
             Constraint::Min(10),   // Main stats area
-            Constraint::Length(1),  // Spacer
-            Constraint::Length(2),  // Controls
+            Constraint::Length(1), // Spacer
+            Constraint::Length(2), // Controls
         ])
         .split(area);
 
@@ -202,9 +239,19 @@ fn draw_stats_view(f: &mut Frame, app: &App, area: Rect) {
 
     // Controls
     let controls = Paragraph::new(Line::from(vec![
-        Span::styled("[Tab]", Style::default().fg(PHOSPHOR_GREEN).add_modifier(Modifier::BOLD)),
+        Span::styled(
+            "[Tab]",
+            Style::default()
+                .fg(PHOSPHOR_GREEN)
+                .add_modifier(Modifier::BOLD),
+        ),
         Span::styled(" Back to Timer  ", Style::default().fg(DIM_GREEN)),
-        Span::styled("[q]", Style::default().fg(PHOSPHOR_GREEN).add_modifier(Modifier::BOLD)),
+        Span::styled(
+            "[q]",
+            Style::default()
+                .fg(PHOSPHOR_GREEN)
+                .add_modifier(Modifier::BOLD),
+        ),
         Span::styled(" Quit", Style::default().fg(DIM_GREEN)),
     ]))
     .alignment(Alignment::Center);
@@ -292,21 +339,27 @@ fn draw_all_time(f: &mut Frame, app: &App, area: Rect) {
             Span::styled("  Total Pomodoros: ", Style::default().fg(DIM_GREEN)),
             Span::styled(
                 format!("{}", app.stats.all_time_pomodoros),
-                Style::default().fg(PHOSPHOR_GREEN).add_modifier(Modifier::BOLD),
+                Style::default()
+                    .fg(PHOSPHOR_GREEN)
+                    .add_modifier(Modifier::BOLD),
             ),
         ]),
         Line::from(vec![
             Span::styled("  Total Hours:    ", Style::default().fg(DIM_GREEN)),
             Span::styled(
                 format!("{:.1}", app.stats.all_time_hours()),
-                Style::default().fg(PHOSPHOR_GREEN).add_modifier(Modifier::BOLD),
+                Style::default()
+                    .fg(PHOSPHOR_GREEN)
+                    .add_modifier(Modifier::BOLD),
             ),
         ]),
         Line::from(vec![
             Span::styled("  Best Streak:    ", Style::default().fg(DIM_GREEN)),
             Span::styled(
                 format!("{} days", app.stats.best_streak),
-                Style::default().fg(PHOSPHOR_GREEN).add_modifier(Modifier::BOLD),
+                Style::default()
+                    .fg(PHOSPHOR_GREEN)
+                    .add_modifier(Modifier::BOLD),
             ),
         ]),
     ];

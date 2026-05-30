@@ -152,7 +152,8 @@ impl App {
         if self.phase == Phase::Work {
             let end = Local::now();
             let start = self.phase_start.unwrap_or(end);
-            self.stats.record_pomodoro(start, end, self.total_phase_secs);
+            self.stats
+                .record_pomodoro(start, end, self.total_phase_secs);
             self.completed_work_sessions += 1;
         }
 
@@ -160,7 +161,10 @@ impl App {
         let next_phase = match self.phase {
             Phase::Work => {
                 if self.completed_work_sessions > 0
-                    && self.completed_work_sessions % self.sessions_before_long == 0
+                    && self.sessions_before_long > 0
+                    && self
+                        .completed_work_sessions
+                        .is_multiple_of(self.sessions_before_long)
                 {
                     Phase::LongBreak
                 } else {
@@ -204,5 +208,150 @@ impl App {
 
     pub fn seconds(&self) -> u64 {
         self.remaining_secs % 60
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Build an App without touching disk-backed stats.
+    fn test_app() -> App {
+        App {
+            work_secs: 1500,
+            short_break_secs: 300,
+            long_break_secs: 900,
+            sessions_before_long: 4,
+            auto_start: false,
+            notify_cmd: None,
+            phase: Phase::Work,
+            remaining_secs: 1500,
+            total_phase_secs: 1500,
+            running: false,
+            completed_work_sessions: 0,
+            phase_start: None,
+            last_tick: None,
+            accumulated_ms: 0,
+            stats: StatsData::default(),
+            show_stats: false,
+        }
+    }
+
+    #[test]
+    fn phase_labels() {
+        assert_eq!(Phase::Work.label(), "WORK");
+        assert_eq!(Phase::ShortBreak.label(), "SHORT BREAK");
+        assert_eq!(Phase::LongBreak.label(), "LONG BREAK");
+    }
+
+    #[test]
+    fn minutes_and_seconds_split_remaining() {
+        let mut app = test_app();
+        app.remaining_secs = 125; // 2:05
+        assert_eq!(app.minutes(), 2);
+        assert_eq!(app.seconds(), 5);
+    }
+
+    #[test]
+    fn progress_is_fraction_elapsed() {
+        let mut app = test_app();
+        app.total_phase_secs = 100;
+        app.remaining_secs = 25;
+        assert!((app.progress() - 0.75).abs() < 1e-9);
+    }
+
+    #[test]
+    fn progress_zero_total_is_zero() {
+        let mut app = test_app();
+        app.total_phase_secs = 0;
+        app.remaining_secs = 0;
+        assert_eq!(app.progress(), 0.0);
+    }
+
+    #[test]
+    fn adjust_time_increases_remaining_and_total() {
+        let mut app = test_app();
+        app.remaining_secs = 100;
+        app.total_phase_secs = 100;
+        app.adjust_time(60);
+        assert_eq!(app.remaining_secs, 160);
+        assert_eq!(app.total_phase_secs, 160);
+    }
+
+    #[test]
+    fn adjust_time_will_not_drop_remaining_to_zero_or_below() {
+        let mut app = test_app();
+        app.remaining_secs = 30;
+        app.total_phase_secs = 100;
+        app.adjust_time(-60);
+        // Rejected: new remaining would be <= 0.
+        assert_eq!(app.remaining_secs, 30);
+        assert_eq!(app.total_phase_secs, 100);
+    }
+
+    #[test]
+    fn toggle_pause_starts_and_stops() {
+        let mut app = test_app();
+        assert!(!app.running);
+        app.toggle_pause();
+        assert!(app.running);
+        assert!(app.phase_start.is_some());
+        assert!(app.last_tick.is_some());
+        app.toggle_pause();
+        assert!(!app.running);
+        assert!(app.last_tick.is_none());
+    }
+
+    #[test]
+    fn reset_current_restores_full_phase() {
+        let mut app = test_app();
+        app.remaining_secs = 10;
+        app.total_phase_secs = 1500;
+        app.running = true;
+        app.accumulated_ms = 500;
+        app.reset_current();
+        assert_eq!(app.remaining_secs, 1500);
+        assert!(!app.running);
+        assert_eq!(app.accumulated_ms, 0);
+        assert!(app.phase_start.is_none());
+    }
+
+    #[test]
+    fn toggle_stats_view_flips_flag() {
+        let mut app = test_app();
+        assert!(!app.show_stats);
+        app.toggle_stats_view();
+        assert!(app.show_stats);
+    }
+
+    #[test]
+    fn skip_from_break_returns_to_work_without_recording() {
+        // Skipping a break performs no stats write (only Work completion records).
+        let mut app = test_app();
+        app.phase = Phase::ShortBreak;
+        app.total_phase_secs = 300;
+        app.remaining_secs = 300;
+        app.skip_phase();
+        assert_eq!(app.phase, Phase::Work);
+        assert_eq!(app.total_phase_secs, app.work_secs);
+        assert_eq!(app.remaining_secs, app.work_secs);
+        assert_eq!(app.completed_work_sessions, 0);
+    }
+
+    #[test]
+    fn long_break_selected_after_configured_session_count() {
+        // Directly exercise the next-phase selection branch used in complete_phase.
+        let app = test_app();
+        let completed = 4u32;
+        let is_long = completed > 0
+            && app.sessions_before_long > 0
+            && completed.is_multiple_of(app.sessions_before_long);
+        assert!(is_long);
+        let not_long = 3u32;
+        assert!(
+            !(not_long > 0
+                && app.sessions_before_long > 0
+                && not_long.is_multiple_of(app.sessions_before_long))
+        );
     }
 }

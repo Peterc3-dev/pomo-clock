@@ -53,12 +53,20 @@ impl StatsData {
         }
     }
 
-    pub fn record_pomodoro(&mut self, start: DateTime<Local>, end: DateTime<Local>, duration_secs: u64) {
+    pub fn record_pomodoro(
+        &mut self,
+        start: DateTime<Local>,
+        end: DateTime<Local>,
+        duration_secs: u64,
+    ) {
         let date_key = end.format("%Y-%m-%d").to_string();
-        let day = self.days.entry(date_key.clone()).or_insert_with(|| DayStats {
-            date: date_key,
-            ..Default::default()
-        });
+        let day = self
+            .days
+            .entry(date_key.clone())
+            .or_insert_with(|| DayStats {
+                date: date_key,
+                ..Default::default()
+            });
 
         day.pomodoros += 1;
         day.total_work_secs += duration_secs;
@@ -88,12 +96,18 @@ impl StatsData {
 
     pub fn today_work_secs(&self) -> u64 {
         let today = Local::now().format("%Y-%m-%d").to_string();
-        self.days.get(&today).map(|d| d.total_work_secs).unwrap_or(0)
+        self.days
+            .get(&today)
+            .map(|d| d.total_work_secs)
+            .unwrap_or(0)
     }
 
     pub fn today_sessions(&self) -> Vec<SessionRecord> {
         let today = Local::now().format("%Y-%m-%d").to_string();
-        self.days.get(&today).map(|d| d.sessions.clone()).unwrap_or_default()
+        self.days
+            .get(&today)
+            .map(|d| d.sessions.clone())
+            .unwrap_or_default()
     }
 
     pub fn current_streak(&self) -> u32 {
@@ -130,5 +144,77 @@ impl StatsData {
 
     pub fn all_time_hours(&self) -> f64 {
         self.all_time_work_secs as f64 / 3600.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::Duration;
+
+    fn day_with(date: chrono::NaiveDate, pomodoros: u32) -> DayStats {
+        DayStats {
+            date: date.format("%Y-%m-%d").to_string(),
+            pomodoros,
+            total_work_secs: pomodoros as u64 * 1500,
+            sessions: Vec::new(),
+        }
+    }
+
+    fn insert_day(stats: &mut StatsData, date: chrono::NaiveDate, pomodoros: u32) {
+        stats.days.insert(
+            date.format("%Y-%m-%d").to_string(),
+            day_with(date, pomodoros),
+        );
+    }
+
+    #[test]
+    fn all_time_hours_converts_seconds() {
+        let stats = StatsData {
+            all_time_work_secs: 5400, // 1.5 h
+            ..Default::default()
+        };
+        assert!((stats.all_time_hours() - 1.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn current_streak_counts_consecutive_qualifying_days() {
+        let today = Local::now().date_naive();
+        let mut stats = StatsData::default();
+        insert_day(&mut stats, today, 4);
+        insert_day(&mut stats, today - Duration::days(1), 5);
+        insert_day(&mut stats, today - Duration::days(2), 4);
+        // gap: day 3 missing -> streak stops at 3
+        insert_day(&mut stats, today - Duration::days(4), 4);
+        assert_eq!(stats.current_streak(), 3);
+    }
+
+    #[test]
+    fn current_streak_requires_four_pomodoros() {
+        let today = Local::now().date_naive();
+        let mut stats = StatsData::default();
+        insert_day(&mut stats, today, 3); // below threshold
+        assert_eq!(stats.current_streak(), 0);
+    }
+
+    #[test]
+    fn week_daily_totals_returns_seven_days_in_order() {
+        let today = Local::now().date_naive();
+        let mut stats = StatsData::default();
+        insert_day(&mut stats, today, 2);
+        let totals = stats.week_daily_totals();
+        assert_eq!(totals.len(), 7);
+        // Last entry corresponds to today.
+        assert_eq!(totals[6].1, 2);
+        // Earlier (empty) days are zero.
+        assert_eq!(totals[0].1, 0);
+    }
+
+    #[test]
+    fn today_pomodoros_reads_current_date_bucket() {
+        let today = Local::now().date_naive();
+        let mut stats = StatsData::default();
+        insert_day(&mut stats, today, 7);
+        assert_eq!(stats.today_pomodoros(), 7);
     }
 }
